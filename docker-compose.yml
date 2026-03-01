@@ -1,0 +1,52 @@
+version: "3.8"
+
+services:
+  mongo:
+    image: mongo:latest
+    container_name: mongo
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "27017:27017"
+    networks:
+      - jokes-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  joke:
+    build: ./joke
+    container_name: joke
+    ports:
+      - "3000:3000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - jokes-network
+    environment:
+      - MONGO_URL=mongodb://mongo:27017/jokes
+
+  submit:
+    build: ./submit
+    container_name: submit
+    ports:
+      - "3200:3200"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - jokes-network
+    environment:
+      - MONGO_URL=mongodb://mongo:27017/jokes
+      - JOKE_SERVICE_URL=http://joke:3000
+
+volumes:
+  mongo-data:
+    driver: local
+
+networks:
+  jokes-network:
+    driver: bridge
